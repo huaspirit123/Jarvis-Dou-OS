@@ -6,8 +6,21 @@ import sqlite3
 import sys
 from datetime import datetime, timezone
 
-DB_PATH = os.environ.get("JVD_OS_DB", os.environ.get("AGY_HUB_DB", "./data/hub.db"))
-BACKUP_DIR = os.environ.get("JVD_OS_BACKUP_DIR", os.environ.get("AGY_HUB_BACKUP_DIR", "./data/backups"))
+def _resolve_default_db() -> str:
+    env_db = os.environ.get("JVD_OS_DB") or os.environ.get("AGY_HUB_DB")
+    if env_db:
+        return env_db
+    for cand in ("./data/hub.db", "/var/lib/jarvis-dou-os/hub.db", "/var/lib/agy-sync-hub/hub.db"):
+        if os.path.exists(cand):
+            return cand
+    return "./data/hub.db"
+
+
+DB_PATH = _resolve_default_db()
+BACKUP_DIR = os.environ.get(
+    "JVD_OS_BACKUP_DIR",
+    os.environ.get("AGY_HUB_BACKUP_DIR", os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "backups")),
+)
 KEEP_COUNT = 20
 
 
