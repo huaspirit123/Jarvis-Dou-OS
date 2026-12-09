@@ -28,6 +28,48 @@ from typing import Any, Dict, List, Optional, Tuple
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_CFG = os.path.join(SCRIPT_DIR, "client.json")
 MEM_VER_FILE = os.path.join(SCRIPT_DIR, ".worker_mem_ver")
+LOG_FILE = os.path.join(SCRIPT_DIR, "worker.log")
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def log_msg(msg: str) -> None:
+    line = f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n"
+    try:
+        if os.path.isfile(LOG_FILE) and os.path.getsize(LOG_FILE) > 1024 * 1024:
+            with open(LOG_FILE, "w", encoding="utf-8") as f:
+                f.write("")
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(line)
+    except Exception:
+        pass
+    try:
+        if sys.stderr is not None:
+            sys.stderr.write(line)
+            sys.stderr.flush()
+    except Exception:
+        pass
+
+
+def get_env_with_win_registry(name: str) -> str:
+    val = os.environ.get(name, "").strip()
+    if val or os.name != "nt":
+        return val
+    try:
+        import winreg
+        for root, subkey in (
+            (winreg.HKEY_CURRENT_USER, r"Environment"),
+            (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+        ):
+            try:
+                with winreg.OpenKey(root, subkey) as k:
+                    v, _ = winreg.QueryValueEx(k, name)
+                    if isinstance(v, str) and v.strip():
+                        return v.strip()
+            except OSError:
+                continue
+    except Exception:
+        pass
+    return ""
 
 QUOTA_PATTERNS = (
     "429", "quota", "rate limit", "rate_limit", "resource_exhausted",
@@ -103,7 +145,7 @@ def discover_engines(search_path: str) -> Dict[str, Dict[str, Any]]:
     for eng_id, dname, env_vars, url, model in api_specs:
         key_val = ""
         for ev in env_vars:
-            v = os.environ.get(ev, "").strip()
+            v = get_env_with_win_registry(ev)
             if v:
                 key_val = v
                 break
@@ -118,26 +160,57 @@ def discover_engines(search_path: str) -> Dict[str, Dict[str, Any]]:
     return found
 
 
-def probe_agy_quota(agy_bin: str) -> int:
-    """Best-effort probe of real remaining Antigravity quota via `agy usage --json`."""
+def probe_agy_quota(agy_bin: str) -> Tuple[int, str]:
+    """Probe real remaining Antigravity quota via `agy usage --json`."""
     try:
-        p = subprocess.run(
-            [agy_bin, "usage", "--json"],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            timeout=8,
-        )
+        kw: Dict[str, Any] = {
+            "stdin": subprocess.DEVNULL,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.DEVNULL,
+            "timeout": 15,
+        }
+        if os.name == "nt" and CREATE_NO_WINDOW:
+            kw["creationflags"] = CREATE_NO_WINDOW
+        p = subprocess.run([agy_bin, "usage", "--json"], **kw)
         if p.returncode != 0:
-            return 90
-        txt = p.stdout.decode("utf-8", errors="replace")
-        # Extract percentage if JSON contains remaining/percent fields
-        m = re.search(r'"(?:remainingPercent|remaining_percent|percentRemaining|quotaRemaining)"\s*:\s*(\d+)', txt)
-        if m:
-            return max(0, min(100, int(m.group(1))))
-        return 90
+            return (90, "Antigravity CLI (agy)")
+        txt = p.stdout.decode("utf-8", errors="replace").strip()
+        data = json.loads(txt)
+        groups = (((data.get("command") or {}).get("data") or {}).get("groups")) or []
+        gemini_vals: List[int] = []
+        gemini_5h: Optional[int] = None
+        tp_5h: Optional[int] = None
+        all_vals: List[int] = []
+        for g in groups:
+            gname = (g.get("name") or "").lower()
+            for b in (g.get("buckets") or []):
+                rf = b.get("remaining_fraction")
+                if rf is None:
+                    continue
+                pct = max(0, min(100, int(round(float(rf) * 100))))
+                all_vals.append(pct)
+                win = (b.get("window") or "").lower()
+                if "gemini" in gname:
+                    gemini_vals.append(pct)
+                    if win == "5h":
+                        gemini_5h = pct
+                elif "claude" in gname or "gpt" in gname:
+                    if win == "5h":
+                        tp_5h = pct
+        if gemini_vals:
+            eff = min(gemini_vals)
+            parts = [f"Gemini {eff}%"]
+            if gemini_5h is not None and gemini_5h != eff:
+                parts.append(f"5h {gemini_5h}%")
+            if tp_5h is not None:
+                parts.append(f"3P {tp_5h}%")
+            return (eff, f"Antigravity CLI ({' · '.join(parts)})")
+        if all_vals:
+            eff = min(all_vals)
+            return (eff, f"Antigravity CLI ({eff}%)")
+        return (90, "Antigravity CLI (agy)")
     except Exception:
-        return 90
+        return (90, "Antigravity CLI (agy)")
 
 
 def sync_memories_to_all_local_agents(mem_ver: str, mem_md: str) -> None:
@@ -282,12 +355,14 @@ def call_cli_engine(spec: Dict[str, Any], system_ctx: str, prompt: str, history:
         + "\n\n【当前任务指令（请用中文直接给出清晰、可落地的交付结果）】\n" + prompt
     )
 
+    stdin_data: Optional[bytes] = None
     if eng == "agy":
         cmd = [bin_path, "-p", full_prompt, "--output-format", "text", "--print-timeout", "150s"]
     elif eng == "claude":
         cmd = [bin_path, "-p", full_prompt, "--output-format", "text"]
     elif eng == "codex":
-        cmd = [bin_path, "exec", full_prompt]
+        cmd = [bin_path, "exec", "-"]
+        stdin_data = full_prompt.encode("utf-8")
     else:
         return (False, f"Unsupported CLI engine: {eng}", False)
 
@@ -296,15 +371,20 @@ def call_cli_engine(spec: Dict[str, Any], system_ctx: str, prompt: str, history:
     env["PYTHONIOENCODING"] = "utf-8"
 
     try:
-        p = subprocess.run(
-            cmd,
-            cwd=work_dir,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            timeout=165,
-            env=env,
-        )
+        run_kwargs: Dict[str, Any] = {
+            "cwd": work_dir,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "timeout": 165,
+            "env": env,
+        }
+        if os.name == "nt" and CREATE_NO_WINDOW:
+            run_kwargs["creationflags"] = CREATE_NO_WINDOW
+        if stdin_data is not None:
+            run_kwargs["input"] = stdin_data
+        else:
+            run_kwargs["stdin"] = subprocess.DEVNULL
+        p = subprocess.run(cmd, **run_kwargs)
         stdout = p.stdout.decode("utf-8", errors="replace").strip()
         stderr = p.stderr.decode("utf-8", errors="replace").strip()
         combined_lower = (stdout + "\n" + stderr).lower()
@@ -329,13 +409,14 @@ class NodeWorker:
         self.active_jobs = 0
         self.active_lock = threading.Lock()
         self.agy_quota_cache = 92
+        self.agy_display_cache = "Antigravity CLI (agy)"
         self.last_quota_probe = 0.0
         self.mem_ver = open(MEM_VER_FILE, "r", encoding="utf-8").read().strip() if os.path.isfile(MEM_VER_FILE) else ""
 
     def refresh_capabilities(self) -> List[Dict[str, Any]]:
         now = time.time()
         if "agy" in self.engines and (now - self.last_quota_probe > 120):
-            self.agy_quota_cache = probe_agy_quota(self.engines["agy"]["bin"])
+            self.agy_quota_cache, self.agy_display_cache = probe_agy_quota(self.engines["agy"]["bin"])
             self.last_quota_probe = now
 
         out = []
@@ -343,9 +424,10 @@ class NodeWorker:
             aj = self.active_jobs
         for eid, spec in self.engines.items():
             q = self.agy_quota_cache if eid == "agy" else (100 if eid in ("ollama", "deepseek_api") else 90)
+            dname = self.agy_display_cache if eid == "agy" else spec["display_name"]
             out.append({
                 "engine": eid,
-                "display_name": spec["display_name"],
+                "display_name": dname,
                 "status": "online",
                 "quota_pct": q,
                 "active_jobs": aj,
@@ -409,7 +491,7 @@ class NodeWorker:
         os_info = f"{platform.system()} {platform.release()}"
         max_conc = int(self.cfg.get("max_concurrent_jobs", 2))
         interval = float(self.cfg.get("poll_interval_sec", 3.5))
-        sys.stderr.write(f"[node_agent] Started on {self.node} ({self.account}) | discovered engines: {list(self.engines.keys())}\n")
+        log_msg(f"Started on {self.node} ({self.account}) | discovered engines: {list(self.engines.keys())}")
 
         rediscover_tick = 0
         while True:
@@ -442,7 +524,7 @@ class NodeWorker:
                     t = threading.Thread(target=self.run_job_thread, args=(job,), daemon=True)
                     t.start()
             except Exception as exc:
-                sys.stderr.write(f"[node_agent] heartbeat error: {exc}\n")
+                log_msg(f"heartbeat error: {exc}")
 
             time.sleep(interval)
 
