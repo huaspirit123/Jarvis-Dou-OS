@@ -1,0 +1,20 @@
+[Unit]
+Description=Jarvis-Dou OS Hub (Personal Work OS & Multi-Computer AI Staff Orchestrator)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/jarvis-dou-os
+Environment=PYTHONUNBUFFERED=1
+Environment=JVD_OS_HOST=127.0.0.1
+Environment=JVD_OS_PORT=8765
+Environment=JVD_OS_DB=/var/lib/jarvis-dou-os/hub.db
+Environment=JVD_OS_TOKEN_FILE=/etc/jarvis-dou-os/token
+ExecStart=/usr/bin/python3 /opt/jarvis-dou-os/hub/server.py
+Restart=always
+RestartSec=3
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

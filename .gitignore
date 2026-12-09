@@ -1,0 +1,24 @@
+# Local secrets, tokens, runtime databases, and private environment files
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.key
+*.pem
+token
+.env
+.env.*
+client.json
+local_config.json
+mcp_config.json
+*.bak*
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+data/
+uploads/
+node_modules/
+.venv/
+venv/

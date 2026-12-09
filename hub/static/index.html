@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>贾维斯豆 DESK · Jarvis-Dou OS v0.1</title>
+  <style>
+    :root {
+      --bg: #0f0f10; --sidebar: #141416; --card: #1a1a1d; --card-hi: #222227;
+      --border: #2a2a30; --text: #f1f0ec; --muted: #989690;
+      --accent: #d4a656; --primary: #3b82f6; --green: #10b981; --red: #ef4444; --purple: #a855f7;
+    }
+    body.light {
+      --bg: #f6f5f2; --sidebar: #efede8; --card: #ffffff; --card-hi: #f2f0eb;
+      --border: #dfdcd4; --text: #18181b; --muted: #6b6a65;
+      --accent: #b7791f; --primary: #1d4ed8; --green: #059669; --red: #dc2626; --purple: #7c3aed;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 13px; min-height: 100vh; display: flex; flex-direction: column; }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+    /* Header */
+    header { position: sticky; top: 0; z-index: 30; background: var(--sidebar); border-bottom: 1px solid var(--border); padding: 10px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: baseline; gap: 6px; font-weight: 700; font-size: 16px; }
+    .brand .sub { font-size: 11px; color: var(--accent); letter-spacing: .12em; }
+    .nav-group { display: flex; gap: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 3px; }
+    .nav-btn { border: none; background: transparent; color: var(--muted); padding: 5px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .nav-btn.active { background: var(--text); color: var(--bg); }
+    .search-box { flex: 1; max-width: 340px; min-width: 170px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; font-size: 12px; outline: none; }
+    .search-box:focus { border-color: var(--accent); }
+    .top-right { display: flex; align-items: center; gap: 8px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); font-size: 12px; cursor: pointer; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot-green { background: var(--green); }
+    .dot-amber { background: var(--accent); }
+    .dot-red { background: var(--red); }
+    .pulse { animation: pulse 1.6s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.35;transform:scale(1.3)} }
+
+    /* Layout Helpers */
+    #app { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .grid-cal { flex: 1; display: grid; grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); min-height: calc(100vh - 54px); }
+    .grid-staff { flex: 1; display: grid; grid-template-columns: 280px minmax(0, 1fr) 290px; min-height: calc(100vh - 54px); }
+    .grid-staff.no-right { grid-template-columns: 280px minmax(0, 1fr); }
+    .grid-mem { flex: 1; display: grid; grid-template-columns: 250px 330px minmax(0, 1fr); min-height: calc(100vh - 54px); }
+    .grid-graph { flex: 1; display: grid; grid-template-columns: minmax(0, 2fr) 340px; gap: 16px; padding: 18px; max-width: 1380px; width: 100%; margin: 0 auto; }
+    @media (max-width: 1024px) {
+      .grid-cal, .grid-staff, .grid-staff.no-right, .grid-mem, .grid-graph { grid-template-columns: 1fr; min-height: auto; }
+      .desktop-only { display: none !important; }
+    }
+
+    /* Big Calendar */
+    .cal-main { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; border-right: 1px solid var(--border); min-width: 0; }
+    .cal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .cal-board { flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+    .cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); background: var(--sidebar); border-bottom: 1px solid var(--border); text-align: center; padding: 8px 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+    .cal-cells { display: grid; grid-template-columns: repeat(7, 1fr); flex: 1; }
+    .cal-cell { min-height: 98px; padding: 6px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .cal-cell.week-cell { min-height: 300px; }
+    .cal-cell:hover { background: var(--sidebar); }
+    .cal-cell.selected { background: var(--card-hi); box-shadow: inset 0 0 0 1.5px var(--accent); }
+    .cal-cell.dim { opacity: .4; }
+    .day-num { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); }
+    .day-num.today { background: var(--text); color: var(--bg); font-weight: 700; }
+    .ev-pill { font-size: 11px; padding: 2px 6px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid var(--border); background: var(--bg); }
+    .ev-pill.imp { background: rgba(212,166,86,.18); border-color: var(--accent); color: var(--text); font-weight: 600; }
+    .ev-pill.done { text-decoration: line-through; opacity: .55; }
+    .badge-warn { background: var(--accent); color: #111; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
+
+    /* Inputs & Buttons */
+    .btn { border: 1px solid var(--border); background: var(--card-hi); color: var(--text); padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-gold { background: var(--accent); border-color: var(--accent); color: #121212; }
+    .btn-solid { background: var(--text); border-color: var(--text); color: var(--bg); }
+    .pill-btn { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 12px; cursor: pointer; }
+    .pill-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 700; }
+    .quick-bar { display: flex; gap: 8px; padding: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; align-items: center; }
+    .quick-bar input { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; font-size: 12px; outline: none; min-width: 0; }
+    .quick-bar input:focus { border-color: var(--accent); }
+
+    /* Sidebars & Cards */
+    .panel { padding: 16px; background: var(--sidebar); display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px; }
+    .card.highlight { border-color: var(--accent); }
+    .dropzone { border: 1.5px dashed var(--accent); border-radius: 12px; padding: 12px 14px; background: var(--card); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .dropzone.dragover { background: rgba(212,166,86,.15); }
+
+    /* AI Staff Desktop Console */
+    .staff-left { background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 12px; gap: 10px; min-width: 0; }
+    .sess-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 230px); }
+    .sess-card { padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); cursor: pointer; }
+    .sess-card.active { background: var(--card); border-color: var(--accent); }
+    .staff-center { display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
+    .staff-stream { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 210px); }
+    .msg-user { align-self: flex-end; max-width: 82%; background: var(--primary); color: #fff; padding: 10px 14px; border-radius: 14px 14px 4px 14px; white-space: pre-wrap; line-height: 1.55; }
+    .msg-sys { background: var(--card); border: 1px solid var(--accent); padding: 10px 13px; border-radius: 10px; color: var(--accent); font-size: 12px; line-height: 1.5; }
+    .msg-agent { max-width: 92%; display: flex; flex-direction: column; gap: 6px; }
+    .steps-box { background: var(--sidebar); border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .agent-body { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; white-space: pre-wrap; line-height: 1.65; }
+    .artifact-bar { margin-top: 10px; padding: 9px 11px; border-radius: 9px; background: var(--bg); border: 1px solid var(--accent); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .staff-right { background: var(--sidebar); border-left: 1px solid var(--border); padding: 14px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+    /* Modal & Toast */
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 60; display: none; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { width: 100%; max-width: 680px; max-height: 85vh; background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+    .modal-hd { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-bd { padding: 16px 18px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+    .modal-ft { padding: 12px 18px; border-top: 1px solid var(--border); background: var(--sidebar); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #toast { position: fixed; bottom: 18px; right: 20px; z-index: 80; background: var(--accent); color: #111; font-weight: 700; padding: 9px 15px; border-radius: 10px; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+    pre.doc-view { margin: 0; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; white-space: pre-wrap; line-height: 1.7; font-family: inherit; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+      <div class="brand"><span>贾维斯豆</span><span class="sub mono">DESK · OS v0.1</span></div>
+      <nav class="nav-group">
+        <button class="nav-btn active" data-view="calendar" onclick="setView('calendar')">今日与日历</button>
+        <button class="nav-btn" data-view="staff" onclick="setView('staff')">✦ AI 幕僚 <span id="navStaffCnt" class="mono"></span></button>
+        <button class="nav-btn" data-view="stargraph" onclick="setView('stargraph')">星图脉络</button>
+        <button class="nav-btn" data-view="memories" onclick="setView('memories')">全部记忆 <span id="navMemCnt" class="mono"></span></button>
+      </nav>
+    </div>
+
+    <input id="globalSearch" class="search-box" oninput="onSearch(this.value)" placeholder="全局检索事项、Session、人脉、资料库正文…" />
+
+    <div class="top-right">
+      <button class="chip" onclick="setView('staff')"><span id="topDot" class="dot dot-green pulse"></span><span id="topStateTxt">幕僚就绪</span></button>
+      <button class="chip desktop-only" onclick="openPoolModal()" title="仅电脑端运维视图"><span>⚙ 算力池</span><span id="topPoolCnt" class="mono" style="color:var(--green)">0/0</span></button>
+      <button class="chip" onclick="toggleTheme()" title="切换亮/暗主题">◐</button>
+      <button class="chip" onclick="loadData(true)">刷新</button>
+    </div>
+  </header>
+
+  <div id="app"></div>
+
+  <!-- On-Demand Compute Pool Modal (Desktop Only) -->
+  <div id="poolModal" class="modal-bg" onclick="if(event.target===this)closeModal('poolModal')">
+    <div class="modal">
+      <div class="modal-hd">
+        <div><strong>⚙ 后台多机 CLI 与算力池状态（电脑端运维视图）</strong><div style="font-size:11px;color:var(--muted);margin-top:2px;">由各电脑 node_agent.py 实时上报；遇到 429 自动熔断冷却 30 分钟并漂移至独立账号节点</div></div>
+        <button class="btn" onclick="closeModal('poolModal')">关闭</button>
+      </div>
+      <div id="poolBody" class="modal-bd"></div>
+      <div class="modal-ft">
+        <span id="poolBackupTxt" style="font-size:11px;color:var(--muted);"></span>
+        <button class="btn" onclick="resetCooldowns()">手动清除所有限额冷却</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Approval -> Memory Modal -->
+  <div id="approveModal" class="modal-bg" onclick="if(event.target===this)closeModal('approveModal')">
+    <div class="modal">
+      <div class="modal-hd">
+        <div><strong id="apTitle">审批交付产物</strong><div id="apMeta" style="font-size:11px;color:var(--muted);margin-top:2px;"></div></div>
+        <button class="btn" onclick="closeModal('approveModal')">关闭</button>
+      </div>
+      <div id="apBody" class="modal-bd"></div>
+      <div class="modal-ft">
+        <label style="font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input id="apGraphChk" type="checkbox" checked /> 同时生长「星图脉络」新资产节点
+        </label>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" onclick="closeModal('approveModal')">暂不批准</button>
+          <button id="apConfirmBtn" class="btn btn-gold">✓ 批准并沉淀至全部记忆（同步四机）</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <input id="hiddenFileInput" type="file" style="display:none" onchange="handleFilePicked(this.files[0])" />
+  <div id="toast"></div>
+
+<script>
+let DATA = null;
+const UI = {
+  view: 'calendar',
+  calMode: 'month',
+  selectedDate: '',
+  calYear: 2026,
+  calMonth: 12, // 1..12
+  calCat: 'ALL',
+  selectedSid: '',
+  sessFilter: 'ALL',
+  sessQuery: '',
+  showInspector: true,
+  preferredEngine: 'AUTO',
+  graphFilter: 'ALL',
+  selectedGraphId: 'opc-core',
+  memCat: 'ALL',
+  memQuery: '',
+  selectedMemId: '',
+  listening: false
+};
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.style.display = 'none', 2800);
+}
+
+function toggleTheme() {
+  document.body.classList.toggle('light');
+  localStorage.setItem('jvd_theme', document.body.classList.contains('light') ? 'light' : 'dark');
+}
+if (localStorage.getItem('jvd_theme') === 'light') document.body.classList.add('light');
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+async function api(method, url, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+  return data;
+}
+
+async function loadData(showMsg = false) {
+  try {
+    const d = await api('GET', '/api/os/bootstrap');
+    DATA = d;
+    if (!UI.selectedDate) {
+      UI.selectedDate = d.today;
+      const parts = d.today.split('-').map(Number);
+      UI.calYear = parts[0];
+      UI.calMonth = parts[1];
+    }
+    if (!UI.selectedSid && d.sessions.length) UI.selectedSid = d.sessions[0].session_id;
+    if (!UI.selectedMemId && d.memories.length) UI.selectedMemId = d.memories[0].memory_id;
+    renderAll();
+    if (showMsg) toast('已同步最新四机状态');
+  } catch (e) {
+    if (showMsg) toast('同步失败：' + e.message);
+  }
+}
+
+function setView(v) { UI.view = v; renderAll(); }
+function onSearch(q) {
+  UI.memQuery = q.trim().toLowerCase();
+  if (UI.memQuery && UI.view !== 'memories' && UI.view !== 'staff') UI.view = 'memories';
+  renderAll();
+}
+
+// ==================== Voice Recognition (Real Browser Web Speech API) ====================
+function startVoiceNote() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    toast('当前浏览器不支持原生语音 API（建议使用 Chrome/Edge 打开）');
+    return;
+  }
+  const rec = new SR();
+  rec.lang = 'zh-CN';
+  rec.interimResults = false;
+  UI.listening = true;
+  renderAll();
+  rec.onresult = (e) => {
+    const txt = e.results[0][0].transcript;
+    const inp = document.getElementById('calQuickInput');
+    if (inp) { inp.value = txt; inp.focus(); }
+    toast('🎤 识别完成：' + txt);
+  };
+  rec.onerror = () => toast('语音识别未捕获到声音');
+  rec.onend = () => { UI.listening = false; renderAll(); };
+  rec.start();
+}
+
+// ==================== Calendar Actions ====================
+async function submitCalendarEvent(e) {
+  e.preventDefault();
+  const inp = document.getElementById('calQuickInput');
+  const title = (inp.value || '').trim();
+  if (!title) return;
+  const res = await api('POST', '/api/os/events', { title, date: UI.selectedDate, auto_parse: true });
+  UI.selectedDate = res.date;
+  inp.value = '';
+  toast(`已写入 ${res.date}：${res.short_title}`);
+  await loadData();
+}
+
+async function toggleEventDone(evId, done) {
+  await api('PATCH', `/api/os/events/${evId}`, { done: !done });
+  await loadData();
+}
+
+async function deleteEvent(evId) {
+  await api('DELETE', `/api/os/events/${evId}`);
+  toast('已移除事项');
+  await loadData();
+}
+
+async function delegateEvent(evId) {
+  const ev = DATA.calendar_events.find(x => x.id === evId);
+  if (ev && ev.session_id) {
+    UI.selectedSid = ev.session_id;
+    UI.view = 'staff';
+    renderAll();
+    return;
+  }
+  const res = await api('POST', `/api/os/events/${evId}/delegate`, { preferred_engine: UI.preferredEngine });
+  UI.selectedSid = res.session_id;
+  UI.view = 'staff';
+  toast(`已派发给后台幕僚：${res.job.assigned_node || '队列等待中'} (${res.job.assigned_engine || 'AUTO'})`);
+  await loadData();
+}
+
+function handleFilePicked(file) {
+  if (!file) return;
+  if (file.size > 4.5 * 1024 * 1024) { toast('文件超过 4.5MB 限制'); return; }
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const b64 = reader.result.split(',')[1] || '';
+    await api('POST', '/api/os/upload-material', { filename: file.name, content_base64: b64, date: UI.selectedDate });
+    toast(`已上传《${file.name}》并生成今日待办！`);
+    await loadData();
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('dragover');
+  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+    handleFilePicked(e.dataTransfer.files[0]);
+  }
+}
+
+// ==================== Staff Unified Session Actions ====================
+async function createNewSession() {
+  const res = await api('POST', '/api/os/sessions', { preferred_engine: UI.preferredEngine });
+  UI.selectedSid = res.session_id;
+  toast(`已新建会话（自动分配：${res.node || '待在线 Worker 领单'}）`);
+  await loadData();
+}
+
+async function sendSessionMessage(e) {
+  e.preventDefault();
+  const inp = document.getElementById('staffInput');
+  const prompt = (inp.value || '').trim();
+  if (!prompt) return;
+  if (!UI.selectedSid) {
+    const r = await api('POST', '/api/os/sessions', { title: prompt.slice(0, 32), preferred_engine: UI.preferredEngine });
+    UI.selectedSid = r.session_id;
+  }
+  inp.value = '';
+  const res = await api('POST', `/api/os/sessions/${UI.selectedSid}/messages`, { prompt, preferred_engine: UI.preferredEngine });
+  toast(`已派发至 ${res.job.assigned_node || '排队等待 Worker'} (${res.job.assigned_engine || 'AUTO'}) 执行…`);
+  await loadData();
+}
+
+// ==================== Approval -> Memory ====================
+function openApproveModal({ title, meta, content, summary, eventId, turnId, sessionId }) {
+  document.getElementById('apTitle').textContent = `审批交付件：${title}`;
+  document.getElementById('apMeta').textContent = meta || '';
+  document.getElementById('apBody').innerHTML = `
+    <div class="card"><div style="font-weight:700;margin-bottom:6px;">产出内容预览</div><pre style="margin:0;white-space:pre-wrap;max-height:240px;overflow:auto;font-family:inherit;color:var(--muted);">${esc(content)}</pre></div>
+    <div class="card highlight">
+      <div style="font-weight:700;color:var(--accent);margin-bottom:6px;">沉淀入「全部记忆」的精炼摘要（可编辑）</div>
+      <textarea id="apSummaryEdit" rows="3" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;font-size:12px;">${esc(summary || content.slice(0, 260))}</textarea>
+    </div>`;
+  document.getElementById('apConfirmBtn').onclick = async () => {
+    const edited = document.getElementById('apSummaryEdit').value.trim();
+    const addGraph = document.getElementById('apGraphChk').checked;
+    await api('POST', '/api/os/approve', {
+      title, summary: edited, event_id: eventId || '', turn_id: turnId || null,
+      session_id: sessionId || '', add_to_graph: addGraph
+    });
+    closeModal('approveModal');
+    toast('✓ 已批准！有效文件已沉淀入「全部记忆」并广播给 4 台电脑全部 Agent');
+    await loadData();
+  };
+  openModal('approveModal');
+}
+
+async function addManualMemory(e) {
+  e.preventDefault();
+  const title = document.getElementById('newMemTitle').value.trim();
+  const content = document.getElementById('newMemBody').value.trim();
+  const category = document.getElementById('newMemCat').value;
+  if (!title || !content) return;
+  await api('POST', '/api/os/memories', { title, content, category, importance: 8, tags: ['手工沉淀'] });
+  toast('已写入全部记忆并自动同步全网 Agent！');
+  await loadData();
+}
+
+async function deleteMemoryItem(mid) {
+  await api('DELETE', `/api/os/memories/${mid}`);
+  UI.selectedMemId = '';
+  toast('已删除记忆条目');
+  await loadData();
+}
+
+async function resetCooldowns() {
+  await api('POST', '/api/os/reset-cooldowns', {});
+  toast('已重置全部节点限额冷却');
+  await loadData();
+  openPoolModal();
+}
+
+function openPoolModal() {
+  if (!DATA) return;
+  const body = document.getElementById('poolBody');
+  body.innerHTML = DATA.nodes.map(n => `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div><strong>${esc(n.display_label)}</strong> <span class="mono" style="color:var(--muted);">(${esc(n.node)} · ${esc(n.account || '-')})</span></div>
+        <span style="color:${n.worker_online ? 'var(--green)' : 'var(--muted)'};font-weight:700;">${n.worker_online ? '● Worker 在线接单' : '○ 仅 Hook 心跳 (未启 Worker)'}</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        ${(n.engines && n.engines.length) ? n.engines.map(e => `
+          <span class="mono" style="padding:4px 8px;border-radius:6px;background:var(--bg);border:1px solid ${e.in_cooldown?'var(--red)':'var(--border)'};font-size:11px;">
+            ${esc(e.engine)} · ${e.in_cooldown ? '⚠ 熔断冷却' : (e.quota_pct + '%')} ${e.active_jobs ? `(忙 ${e.active_jobs})` : ''}
+          </span>
+        `).join('') : '<span style="color:var(--muted);font-size:12px;">等待该电脑运行 node_agent.py 上报本地 CLI</span>'}
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('poolBackupTxt').textContent = '热备 & 云端：' + (DATA.backup.info || '等待中');
+  openModal('poolModal');
+}
+
+// ==================== View 1: 今日与日历 ====================
+function buildMonthCells(year, month) {
+  const first = new Date(year, month - 1, 1);
+  const startDow = (first.getDay() + 6) % 7; // Mon=0..Sun=6
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const prevDays = new Date(year, month - 1, 0).getDate();
+  const cells = [];
+  for (let i = startDow - 1; i >= 0; i--) {
+    const d = prevDays - i;
+    const pm = month === 1 ? 12 : month - 1;
+    const py = month === 1 ? year - 1 : year;
+    cells.push({ label: String(d), iso: `${py}-${String(pm).padStart(2,'0')}-${String(d).padStart(2,'0')}`, dim: true });
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    cells.push({ label: String(d), iso: `${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}`, dim: false });
+  }
+  let nd = 1;
+  while (cells.length % 7 !== 0) {
+    const nm = month === 12 ? 1 : month + 1;
+    const ny = month === 12 ? year + 1 : year;
+    cells.push({ label: String(nd), iso: `${ny}-${String(nm).padStart(2,'0')}-${String(nd).padStart(2,'0')}`, dim: true });
+    nd++;
+  }
+  return cells;
+}
+
+function shiftMonth(delta) {
+  UI.calMonth += delta;
+  if (UI.calMonth < 1) { UI.calMonth = 12; UI.calYear -= 1; }
+  if (UI.calMonth > 12) { UI.calMonth = 1; UI.calYear += 1; }
+  renderAll();
+}
+
+function renderCalendar() {
+  const cells = buildMonthCells(UI.calYear, UI.calMonth);
+  let visibleCells = cells;
+  if (UI.calMode === 'week') {
+    const idx = Math.max(0, cells.findIndex(c => c.iso === UI.selectedDate));
+    const rowStart = Math.floor(idx / 7) * 7;
+    visibleCells = cells.slice(rowStart, rowStart + 7);
+  }
+  const allEvs = DATA.calendar_events || [];
+  const dayEvs = allEvs.filter(e => e.date === UI.selectedDate && (UI.calCat === 'ALL' || e.cat === UI.calCat));
+  const pendingEvs = allEvs.filter(e => e.approval_state === 'PENDING');
+
+  return `
+    <div class="grid-cal">
+      <section class="cal-main">
+        <div class="cal-head">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <strong style="font-size:17px;">${UI.calYear}年 ${UI.calMonth}月 · 日历工作脉络</strong>
+            <div style="display:flex;gap:4px;">
+              <button class="btn" onclick="shiftMonth(-1)">‹</button>
+              <button class="btn" onclick="UI.selectedDate=DATA.today;const p=DATA.today.split('-').map(Number);UI.calYear=p[0];UI.calMonth=p[1];renderAll();">今天</button>
+              <button class="btn" onclick="shiftMonth(1)">›</button>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button class="pill-btn ${UI.calMode==='month'?'active':''}" onclick="UI.calMode='month';renderAll();">月视图</button>
+              <button class="pill-btn ${UI.calMode==='week'?'active':''}" onclick="UI.calMode='week';renderAll();">本周聚焦</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${['ALL','工作','生活','学习'].map(c => `<button class="pill-btn ${UI.calCat===c?'active':''}" onclick="UI.calCat='${c}';renderAll();">${c==='ALL'?'全部':c}</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="cal-board">
+          <div class="cal-weekdays"><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span><span>周日</span></div>
+          <div class="cal-cells">
+            ${visibleCells.map(cell => {
+              const cevs = allEvs.filter(e => e.date === cell.iso && (UI.calCat === 'ALL' || e.cat === UI.calCat));
+              const isSel = cell.iso === UI.selectedDate;
+              const isToday = cell.iso === DATA.today;
+              const maxShow = UI.calMode === 'week' ? 7 : 3;
+              return `
+                <div class="cal-cell ${UI.calMode==='week'?'week-cell':''} ${isSel?'selected':''} ${cell.dim?'dim':''}" onclick="UI.selectedDate='${cell.iso}';renderAll();">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span class="day-num ${isToday?'today':''}">${cell.label}</span>
+                    ${cevs.some(x => x.approval_state==='PENDING') ? '<span class="badge-warn">待批</span>' : ''}
+                  </div>
+                  ${cevs.slice(0, maxShow).map(e => `<div class="ev-pill ${e.important&&!e.done?'imp':''} ${e.done?'done':''}" title="${esc(e.title)}">${esc(e.short_title)}</div>`).join('')}
+                  ${cevs.length > maxShow ? `<div style="font-size:11px;color:var(--muted);">+${cevs.length - maxShow} 项</div>` : ''}
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <form class="quick-bar" onsubmit="submitCalendarEvent(event)">
+          <button type="button" class="btn ${UI.listening?'btn-gold':''}" onclick="startVoiceNote()">🎤 ${UI.listening?'聆听中…':'语音记事'}</button>
+          <input id="calQuickInput" placeholder="说一句话直接写入日历（支持自动识别“明天/后天”与重要事项，回车添加）…" />
+          <button type="submit" class="btn btn-solid">写入日历</button>
+        </form>
+      </section>
+
+      <aside class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div class="mono" style="font-size:11px;color:var(--accent);">DAY AGENDA · 当日聚焦</div>
+            <strong style="font-size:15px;">${esc(UI.selectedDate)} · ${dayEvs.length} 项安排</strong>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:46vh;">
+          ${dayEvs.length ? dayEvs.map(ev => `
+            <div class="card ${ev.important&&!ev.done?'highlight':''}">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+                <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;min-width:0;">
+                  <input type="checkbox" ${ev.done?'checked':''} onchange="toggleEventDone('${ev.id}', ${!!ev.done})" style="margin-top:3px;" />
+                  <div style="min-width:0;">
+                    <div style="font-weight:600;${ev.done?'text-decoration:line-through;color:var(--muted);':''}">${esc(ev.title)}</div>
+                    ${ev.notes ? `<div style="font-size:12px;color:var(--muted);margin-top:3px;white-space:pre-wrap;">${esc(ev.notes.slice(0,220))}</div>` : ''}
+                  </div>
+                </label>
+                <button class="btn" style="padding:2px 7px;font-size:11px;" onclick="deleteEvent('${ev.id}')" title="删除">×</button>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;">
+                <span style="color:var(--muted);">${esc(ev.cat)}</span>
+                ${ev.approval_state === 'PENDING'
+                  ? `<button class="btn btn-gold" onclick='openApproveModal(${JSON.stringify({title:ev.artifact_title||ev.title, meta:ev.date+" · AI幕僚交付", content:ev.artifact_content||ev.mem_summary||"", summary:ev.mem_summary||"", eventId:ev.id, sessionId:ev.session_id})})'>预览批准沉淀 ›</button>`
+                  : ev.approval_state === 'RUNNING'
+                    ? `<button class="btn" onclick="delegateEvent('${ev.id}')">● 幕僚执行中 · 进入查看 ›</button>`
+                    : ev.approval_state === 'APPROVED'
+                      ? `<span style="color:var(--green);font-weight:600;">✓ 已批准沉淀记忆</span>`
+                      : `<button class="btn btn-primary" onclick="delegateEvent('${ev.id}')">✦ 交给 AI 幕僚干重活</button>`
+                }
+              </div>
+            </div>
+          `).join('') : '<div class="card" style="text-align:center;color:var(--muted);padding:24px;">该日暂无安排，下方一句话或拖入资料即可开始</div>'}
+        </div>
+
+        <div class="dropzone" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="handleDrop(event)">
+          <div>
+            <strong>+ 拖入资料 / 笔记 / 通讯录</strong>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px;">支持 .md / .txt / .csv / .vcf / .pdf 直传中枢</div>
+          </div>
+          <button class="btn" onclick="document.getElementById('hiddenFileInput').click()">选文件</button>
+        </div>
+
+        <div class="card ${pendingEvs.length?'highlight':''}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong>AI DELEGATION · 待你审批 (${pendingEvs.length})</strong>
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="setView('staff')">AI 幕僚 ›</button>
+          </div>
+          ${pendingEvs.length ? pendingEvs.map(p => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;background:var(--bg);border:1px solid var(--border);border-radius:8px;margin-top:6px;">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 ${esc(p.artifact_title || p.short_title)}</span>
+              <button class="btn btn-gold" style="padding:3px 9px;" onclick='openApproveModal(${JSON.stringify({title:p.artifact_title||p.title, meta:p.date, content:p.artifact_content||p.mem_summary||"", summary:p.mem_summary||"", eventId:p.id, sessionId:p.session_id})})'>批准</button>
+            </div>
+          `).join('') : '<div style="font-size:12px;color:var(--muted);">暂无待审批产出。批准后的有效文件会自动进入全部记忆并同步四机。</div>'}
+        </div>
+      </aside>
+    </div>`;
+}
+
+// ==================== View 2: ✦ AI 幕僚 (Desktop-Grade Unified 4-Computer CLI Workbench) ====================
+function renderStaff() {
+  const allSess = DATA.sessions || [];
+  const filtered = allSess.filter(s => {
+    if (UI.sessFilter === 'RUNNING' && s.run_state !== 'RUNNING') return false;
+    if (UI.sessFilter === 'ALERT' && s.run_state !== 'QUOTA_LIMIT' && s.run_state !== 'ERROR') return false;
+    if (UI.sessQuery && !(String(s.title||'').toLowerCase().includes(UI.sessQuery) || String(s.node||'').toLowerCase().includes(UI.sessQuery))) return false;
+    return true;
+  });
+  const active = allSess.find(s => s.session_id === UI.selectedSid) || filtered[0] || null;
+  const onlineWorkers = (DATA.nodes || []).filter(n => n.worker_online).length;
+
+  return `
+    <div class="grid-staff ${UI.showInspector ? '' : 'no-right'}">
+      <!-- Left Unified Session Sidebar -->
+      <aside class="staff-left">
+        <button class="btn btn-primary" style="width:100%;padding:9px;" onclick="createNewSession()">＋ 新建重度会话（自动均衡派机）</button>
+        <input oninput="UI.sessQuery=this.value.trim().toLowerCase();renderAll();" value="${esc(UI.sessQuery)}" placeholder="筛选会话或节点…" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:12px;" />
+        <div style="display:flex;gap:4px;">
+          ${[['ALL','全部'],['RUNNING','运行中'],['ALERT','异常/限额']].map(([k,l]) => `<button class="pill-btn ${UI.sessFilter===k?'active':''}" style="flex:1;" onclick="UI.sessFilter='${k}';renderAll();">${l}</button>`).join('')}
+        </div>
+        <div class="sess-list">
+          ${filtered.length ? filtered.map(s => {
+            const isSel = active && s.session_id === active.session_id;
+            const dotCls = s.run_state === 'RUNNING' ? 'dot-green pulse' : (s.run_state === 'QUOTA_LIMIT' || s.run_state === 'ERROR' ? 'dot-red' : 'dot-amber');
+            return `
+              <div class="sess-card ${isSel?'active':''}" onclick="UI.selectedSid='${esc(s.session_id)}';renderAll();">
+                <div style="display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:4px;">
+                  <span class="dot ${dotCls}" style="flex-shrink:0;"></span>
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s.title || s.session_id)}</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);">
+                  <span class="mono">${esc(s.node_label || s.node)} · ${esc(s.model_name || 'auto')}</span>
+                  <span>${esc(s.age_min)}m前</span>
+                </div>
+              </div>`;
+          }).join('') : '<div style="text-align:center;color:var(--muted);padding:24px;">点上方「新建重度会话」立刻调度四机 CLI 开始干活</div>'}
+        </div>
+        <button class="btn desktop-only" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;" onclick="openPoolModal()">
+          <span style="color:var(--muted);">⚡ 多机 CLI 均衡池</span>
+          <span class="mono" style="color:${onlineWorkers?'var(--green)':'var(--accent)'};">${onlineWorkers}/${(DATA.nodes||[]).length} 在线 ›</span>
+        </button>
+      </aside>
+
+      <!-- Center Desktop-Like Heavy Console -->
+      <section class="staff-center">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div style="min-width:0;">
+            <strong style="font-size:14px;">${active ? esc(active.title || active.session_id) : '新建或选择一个会话开始工作'}</strong>
+            ${active ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">承接节点：<span class="mono">${esc(active.node_label || active.node)}</span> (${esc(active.account || '-')}) · 引擎 <span class="mono">${esc(active.model_name || 'AUTO')}</span> · 状态 <strong>${esc(active.run_state)}</strong></div>` : ''}
+          </div>
+          <button class="btn desktop-only" onclick="UI.showInspector=!UI.showInspector;renderAll();">${UI.showInspector?'收起右栏':'展开右栏'}</button>
+        </div>
+
+        <div class="staff-stream">
+          ${active && active.turns && active.turns.length ? active.turns.map(t => {
+            if (t.role === 'system') return `<div class="msg-sys">${esc(t.content)}</div>`;
+            if (t.role === 'user') return `<div class="msg-user">${esc(t.content)}</div>`;
+            return `
+              <div class="msg-agent">
+                <div style="font-size:11px;color:var(--muted);font-weight:600;">✦ ${esc(t.node || active.node)} · <span class="mono">${esc(t.engine || active.model_name || 'AI')}</span></div>
+                ${t.steps && t.steps.length ? `<div class="steps-box mono">${t.steps.map((st, i) => `✓ [${i+1}/${t.steps.length}] ${esc(st)}`).join('<br>')}</div>` : ''}
+                <div class="agent-body">
+                  <div>${esc(t.content)}</div>
+                  ${t.artifact_title ? `
+                    <div class="artifact-bar">
+                      <span class="mono" style="font-weight:600;">📄 ${esc(t.artifact_title)}</span>
+                      ${t.artifact_approved
+                        ? '<span style="color:var(--green);font-weight:700;">✓ 已批准沉淀入全部记忆</span>'
+                        : `<button class="btn btn-gold" onclick='openApproveModal(${JSON.stringify({title:t.artifact_title, meta:"来源会话 "+active.title, content:t.content, summary:t.content.slice(0,260), turnId:t.id, sessionId:active.session_id})})'>批准并沉淀记忆 ›</button>`
+                      }
+                    </div>` : ''}
+                </div>
+              </div>`;
+          }).join('') : (active && active.transcript_tail ? `<div class="card"><div style="color:var(--muted);font-size:11px;margin-bottom:6px;">来自本地桌面端 Antigravity Hook 快照：</div><pre style="margin:0;white-space:pre-wrap;font-family:inherit;">${esc(active.transcript_tail)}</pre></div>` : '<div style="text-align:center;color:var(--muted);padding:48px;">在这里直接输入指令，中枢将自动分配给在线的电脑 CLI 执行并实时回传结果（遇 429 自动无感切机）。</div>')}
+          ${active && active.latest_job && (active.latest_job.status === 'queued' || active.latest_job.status === 'running') ? `
+            <div class="msg-sys">
+              <strong>● 正在远程节点 [${esc(active.latest_job.assigned_node || '排队等待 Worker')}] (${esc(active.latest_job.assigned_engine || 'AUTO')}) 执行中…</strong>
+              <div class="mono" style="margin-top:6px;font-size:11px;">${(active.latest_job.steps || []).map(st => '→ ' + esc(st)).join('<br>')}</div>
+            </div>` : ''}
+        </div>
+
+        <form onsubmit="sendSessionMessage(event)" style="padding:12px 16px;border-top:1px solid var(--border);background:var(--card);display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);flex-wrap:wrap;gap:8px;">
+            <label>引擎调度：
+              <select onchange="UI.preferredEngine=this.value" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:3px 8px;font-size:11px;">
+                ${[['AUTO','自动按 4 机额度与活跃度均匀分配（推荐）'],['agy','优先 Antigravity CLI (agy)'],['codex','优先 Codex 会员 CLI'],['claude','优先 Claude Code CLI'],['deepseek_api','优先 DeepSeek API（极速）'],['moonshot_api','优先 Moonshot / Kimi API'],['dashscope_api','优先通义千问 API'],['ollama','强制本地 Ollama 离线']].map(([v,l]) => `<option value="${v}" ${UI.preferredEngine===v?'selected':''}>${l}</option>`).join('')}
+              </select>
+            </label>
+            <span class="mono">无需切电脑 · 4机共享记忆自动注入</span>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <input id="staffInput" placeholder="像在桌面端 Antigravity 一样输入重度任务指令，回车即自动调度远程电脑执行…" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:12px;outline:none;" />
+            <button type="submit" class="btn btn-primary" style="padding:0 18px;">发送执行</button>
+          </div>
+        </form>
+      </section>
+
+      ${UI.showInspector ? `
+        <aside class="staff-right desktop-only">
+          <div class="card">
+            <div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:6px;">当前会话与项目上下文</div>
+            ${active ? `
+              <div style="font-size:12px;line-height:1.7;color:var(--muted);">
+                <div>工作区：<span class="mono">${esc(active.workspace_path || '全局工作台')}</span></div>
+                <div>分支：<span class="mono">${esc(active.git_branch || '-')}</span></div>
+                <div>共享记忆：<span style="color:var(--green);">✓ 已自动挂载 ${(DATA.memories||[]).length} 条</span></div>
+              </div>` : '<div style="color:var(--muted);">未选中会话</div>'}
+          </div>
+          <div class="card">
+            <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px;">实时接单节点摘要</div>
+            ${(DATA.nodes||[]).map(n => `
+              <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:12px;">
+                <span>${esc(n.display_label)}</span>
+                <span class="mono" style="color:${n.worker_online?'var(--green)':'var(--muted)'};">${n.worker_online ? (n.engines.length + ' 引擎在线') : 'Hook 在线'}</span>
+              </div>`).join('')}
+          </div>
+        </aside>` : ''}
+    </div>`;
+}
+
+// ==================== View 3: 星图脉络 (Desktop OPC Knowledge Graph) ====================
+function renderStarGraph() {
+  const nodes = (DATA.graph && DATA.graph.nodes) || [];
+  const edges = (DATA.graph && DATA.graph.edges) || [];
+  const sel = nodes.find(n => n.id === UI.selectedGraphId) || nodes[0] || null;
+  const nmap = {};
+  nodes.forEach(n => nmap[n.id] = n);
+  const visible = new Set(nodes.filter(n => UI.graphFilter === 'ALL' || n.node_type === UI.graphFilter || n.id === 'opc-core').map(n => n.id));
+  const colorMap = { '中枢': 'var(--accent)', '项目': 'var(--primary)', '人脉': 'var(--purple)', '批准资产': 'var(--green)', 'AI会话': '#06b6d4' };
+
+  return `
+    <div class="grid-graph">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <strong style="font-size:15px;">星图脉络 · 电脑端 OPC 多维关系图谱</strong>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px;">每批准沉淀一份有效文件，星图会自动长出新资产节点并与核心中枢连线</div>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            ${['ALL','项目','人脉','批准资产','AI会话'].map(t => `<button class="pill-btn ${UI.graphFilter===t?'active':''}" onclick="UI.graphFilter='${t}';renderAll();">${t==='ALL'?'全图':t}</button>`).join('')}
+          </div>
+        </div>
+        <svg viewBox="0 0 760 360" style="width:100%;height:380px;background:var(--bg);border:1px solid var(--border);border-radius:12px;">
+          ${edges.map(e => {
+            const a = nmap[e.src], b = nmap[e.dst];
+            if (!a || !b) return '';
+            const dim = !(visible.has(e.src) && visible.has(e.dst));
+            return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(--border)" stroke-width="${dim?0.8:1.8}" opacity="${dim?0.25:0.9}" />`;
+          }).join('')}
+          ${nodes.map(n => {
+            const col = colorMap[n.node_type] || 'var(--primary)';
+            const isSel = sel && sel.id === n.id;
+            const r = n.id === 'opc-core' ? 28 : 20;
+            const dim = !visible.has(n.id);
+            return `
+              <g onclick="UI.selectedGraphId='${esc(n.id)}';renderAll();" style="cursor:pointer" opacity="${dim?0.25:1}">
+                <circle cx="${n.x}" cy="${n.y}" r="${r + (isSel?6:0)}" fill="${col}" opacity="${isSel?0.22:0}" />
+                <circle cx="${n.x}" cy="${n.y}" r="${r}" fill="var(--card)" stroke="${col}" stroke-width="${isSel?3:2}" />
+                <text x="${n.x}" y="${n.y+4}" text-anchor="middle" fill="${col}" font-size="10" font-weight="700">${esc(n.node_type)}</text>
+                <text x="${n.x}" y="${n.y+r+16}" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">${esc(n.label)}</text>
+              </g>`;
+          }).join('')}
+        </svg>
+      </div>
+
+      <aside class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+        ${sel ? `
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="mono" style="font-size:11px;color:var(--accent);">OPC 节点档案</span>
+              <span class="pill-btn active">${esc(sel.node_type)}</span>
+            </div>
+            <strong style="font-size:16px;">${esc(sel.label)}</strong>
+            <div style="color:var(--muted);line-height:1.65;">${esc(sel.info)}</div>
+            <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+              <strong style="font-size:12px;">关联要素</strong>
+              ${(sel.links||[]).map(l => `<div style="padding:7px 9px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:12px;">• ${esc(l)}</div>`).join('')}
+            </div>
+          </div>
+          ${sel.jump_session ? `<button class="btn btn-primary" onclick="UI.selectedSid='${esc(sel.jump_session)}';setView('staff');">跳往关联 AI 幕僚会话 ›</button>` : `<button class="btn" onclick="setView('calendar')">返回日历安排任务 ›</button>`}
+        ` : '<div style="color:var(--muted);">点击星图节点查看详情</div>'}
+      </aside>
+    </div>`;
+}
+
+// ==================== View 4: 全部记忆 (3-Column Computer-Wide Memory & Multi-Agent Library) ====================
+function renderMemories() {
+  const catNames = {
+    ALL: '📚 全部记忆与批准资料',
+    approved_file: '📄 已批准有效文件',
+    company: '🏢 公司与业务资产',
+    infra: '🖥 基础设施与服务器',
+    workflow: '⚡ 工作流与协同规则',
+    user_pref: '🎯 个人偏好与红线',
+    project: '📦 项目上下文',
+    contact: '👤 人脉档案',
+    general: '📝 其他记忆'
+  };
+  const all = DATA.memories || [];
+  const filtered = all.filter(m => {
+    if (UI.memCat !== 'ALL' && m.category !== UI.memCat) return false;
+    if (UI.memQuery && !(String(m.title||'').toLowerCase().includes(UI.memQuery) || String(m.content||'').toLowerCase().includes(UI.memQuery) || (m.tags||[]).join(' ').toLowerCase().includes(UI.memQuery))) return false;
+    return true;
+  });
+  const active = filtered.find(m => m.memory_id === UI.selectedMemId) || filtered[0] || null;
+
+  return `
+    <div class="grid-mem">
+      <aside class="panel" style="border-right:1px solid var(--border);">
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px;">全网 Agent 共享资料目录</div>
+          ${Object.entries(catNames).map(([k, label]) => {
+            const cnt = k === 'ALL' ? all.length : all.filter(x => x.category === k).length;
+            return `<button class="btn" style="text-align:left;display:flex;justify-content:space-between;${UI.memCat===k?'border-color:var(--accent);background:var(--card);': 'background:transparent;border-color:transparent;color:var(--muted);'}" onclick="UI.memCat='${k}';renderAll();"><span>${label}</span><span class="mono">${cnt}</span></button>`;
+          }).join('')}
+        </div>
+
+        <form class="card" onsubmit="addManualMemory(event)" style="display:flex;flex-direction:column;gap:8px;margin-top:auto;">
+          <strong>＋ 手工沉淀一条全网记忆</strong>
+          <select id="newMemCat" style="background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:6px;font-size:12px;">
+            <option value="approved_file">已批准有效文件</option>
+            <option value="company">公司与业务资产</option>
+            <option value="workflow">工作流与协同</option>
+            <option value="user_pref">个人偏好</option>
+            <option value="project">项目上下文</option>
+            <option value="contact">人脉档案</option>
+          </select>
+          <input id="newMemTitle" placeholder="标题…" style="background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:6px 8px;font-size:12px;" />
+          <textarea id="newMemBody" rows="3" placeholder="内容（写入后自动广播到 4 机 Antigravity / Claude / Codex）…" style="background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:6px 8px;font-size:12px;"></textarea>
+          <button type="submit" class="btn btn-gold">写入并广播至全网 Agent</button>
+        </form>
+      </aside>
+
+      <section style="padding:14px;border-right:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 54px);">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);">
+          <span>共 ${filtered.length} 条</span>
+          <span style="color:var(--green);">● 自动同步 4 机全 Agent</span>
+        </div>
+        ${filtered.length ? filtered.map(m => `
+          <div class="card ${active && active.memory_id===m.memory_id ? 'highlight' : ''}" style="cursor:pointer;" onclick="UI.selectedMemId='${esc(m.memory_id)}';renderAll();">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px;">
+              <span>${esc(catNames[m.category] || m.category)}</span>
+              <span class="mono">${esc((m.updated_at||'').slice(0,10))}</span>
+            </div>
+            <div style="font-weight:700;margin-bottom:4px;">${esc(m.title)}</div>
+            <div style="font-size:12px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(m.content)}</div>
+          </div>
+        `).join('') : '<div style="text-align:center;color:var(--muted);padding:32px;">未匹配到记忆条目</div>'}
+      </section>
+
+      <article style="padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;">
+        ${active ? `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid var(--border);padding-bottom:12px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:11px;color:var(--accent);margin-bottom:4px;">${esc(catNames[active.category] || active.category)} · 来源 ${esc(active.source_node || '-')} · ${esc(active.updated_at || '')}</div>
+              <strong style="font-size:17px;">${esc(active.title)}</strong>
+            </div>
+            <button class="btn" style="color:var(--red);" onclick="deleteMemoryItem('${esc(active.memory_id)}')">删除</button>
+          </div>
+          <pre class="doc-view">${esc(active.content)}</pre>
+          <div class="card" style="font-size:12px;color:var(--muted);">
+            <strong style="color:var(--text);">自动同步覆盖终端：</strong>
+            Antigravity (shared-memory-auto.md) · Claude Code (CLAUDE.md) · Codex (AGENTS.md) · Mac mini 热备 · GitHub 私有容灾仓
+          </div>
+        ` : '<div style="text-align:center;color:var(--muted);padding:48px;">在左侧选择一条记忆查看完整正文</div>'}
+      </article>
+    </div>`;
+}
+
+// ==================== Master Render & Live Polling ====================
+function renderAll() {
+  if (!DATA) return;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === UI.view));
+
+  const runCnt = (DATA.sessions || []).filter(s => s.run_state === 'RUNNING').length;
+  const pendCnt = (DATA.calendar_events || []).filter(e => e.approval_state === 'PENDING').length;
+  const liveWorkers = (DATA.nodes || []).filter(n => n.worker_online).length;
+  document.getElementById('navStaffCnt').textContent = runCnt ? `(${runCnt})` : '';
+  document.getElementById('navMemCnt').textContent = `(${(DATA.memories || []).length})`;
+  document.getElementById('topStateTxt').textContent = runCnt ? `幕僚执勤中 (${runCnt})` : (pendCnt ? `待你审批 (${pendCnt})` : 'AI 空闲中');
+  document.getElementById('topPoolCnt').textContent = `${liveWorkers}/${(DATA.nodes || []).length}`;
+
+  const app = document.getElementById('app');
+  if (UI.view === 'calendar') app.innerHTML = renderCalendar();
+  else if (UI.view === 'staff') app.innerHTML = renderStaff();
+  else if (UI.view === 'stargraph') app.innerHTML = renderStarGraph();
+  else app.innerHTML = renderMemories();
+}
+
+loadData();
+setInterval(() => {
+  // Pause auto-refresh while typing inside a form input or modal is open so focus is never lost!
+  const ae = document.activeElement;
+  const typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
+  const modalOpen = document.querySelector('.modal-bg.open');
+  if (!typing && !modalOpen) loadData(false);
+}, 3500);
+</script>
+</body>
+</html>
