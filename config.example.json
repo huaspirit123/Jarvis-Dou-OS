@@ -1,11 +1,12 @@
 {
-  "hub_url": "http://100.x.x.x:8765",
+  "hub_url": "https://your-domain.example/os",
+  "fallback_hub_url": "http://100.x.x.x:8765",
   "token": "REPLACE_WITH_YOUR_RANDOM_BEARER_TOKEN",
   "node_name": "my-workstation",
   "display_label": "My Workstation",
   "account_label": "account-1",
   "default_workspace": "",
-  "poll_interval_sec": 3,
+  "poll_interval_sec": 2.5,
   "max_concurrent_jobs": 2,
   "preferred_engines": ["agy", "codex", "claude", "deepseek_api", "ollama"]
 }

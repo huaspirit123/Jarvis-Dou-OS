@@ -1,7 +1,7 @@
-# Jarvis-Dou OS (`v0.1.0`)
+# Jarvis-Dou OS (`v0.2.0`)
 
 > **A Personal Work OS & Multi-Computer AI Staff Orchestrator.**
-> Plan your day on a clean Calendar OS at the front; delegate heavy multi-machine work across all your computers, AI memberships, CLIs, and APIs at the back; approve outputs to permanently deposit them into a unified, cross-agent Long-Term Memory & Knowledge Star Graph.
+> Plan your day on a clean Calendar OS at the front; delegate heavy multi-machine work with real-time streaming across all your computers, AI memberships, CLIs, and APIs at the back; approve outputs to permanently deposit them into a unified, cross-agent Long-Term Memory & interactive OPC Star Graph.
 
 [中文文档](#中文介绍) · [English Overview](#english-overview) · [Architecture](docs/ARCHITECTURE.md)
 
@@ -10,61 +10,65 @@
 <a id="中文介绍"></a>
 ## 中文介绍
 
-### 为什么做 Jarvis-Dou OS？
-重度 AI 用户通常同时拥有多台电脑（Windows / macOS / Linux）和多种 AI 账号/会员/CLI（Antigravity、Codex、Claude Code、Kimi、WorkBuddy、DeepSeek API、Ollama 等），日常面临 4 个核心痛点：
-1. **日程与重度执行割裂**：每天工作安排散落在日历里，真正干活要切好几个桌面客户端；
-2. **多电脑/多账号来回切**：一个账号触发 429 限额或电脑休眠，还得手动换另一台电脑重述背景；
-3. **跨工具记忆孤岛**：Antigravity、Claude Code、Codex 各自记各自的，互不知道刚刚批准过什么文件与决策；
-4. **过程草稿污染知识库**：AI 生成的大量中间稿件混杂在正式结论里，真正有价值的资产难以沉淀。
-
-**Jarvis-Dou OS** 用「**前台极简个人 OS + 幕后多机 CLI 均衡军团 + 批准即永久记忆**」彻底解决这 4 个问题：
-
-- **① 今日与日历（主轴一 · 每日工作节奏）**：大版面月视图/本周聚焦日历，日期格内直显 AI 摘要待办与重要节点；支持浏览器 **语音记事** + 自然语言日期解析 + 资料包拖拽上传；任意待办一键派给「AI 幕僚」。
-- **② ✦ AI 幕僚（主轴二 · 多机全 CLI 统一重度干活台）**：
-  - 左侧聚合全部接入电脑的统一 Session 栏，中间像桌面端一样直接对话、看执行步骤与产出卡片；
-  - 后台 `worker/node_agent.py` 自动发现每台电脑上的 `agy` (Antigravity CLI)、`codex`、`claude`、本地 API Key（DeepSeek / Moonshot / DashScope，**密钥绝不离开本机**）与 `ollama`；
-  - 自动按实时额度（支持 `agy usage --json`）与活跃负载均匀分流；任一引擎触发 **HTTP 429 / 限额 / 超时** 自动熔断冷却 30 分钟，并无缝漂移至另一台独立账号健康节点携上下文续跑；
-  - 算力池监控退居电脑端按需弹窗，手机端自动隐藏，不打扰工作心流。
-- **③ 星图脉络（电脑端 OPC 个人超级公司图谱）**：将项目、人脉、已批准资产文件与活跃 AI 会话自动织网，支持按维度筛选与一键跳回关联会话。
-- **④ 全部记忆（电脑级全 Agent 资料库）**：只有经你点 **「✓ 批准并沉淀记忆」** 的有效产物才会进入正式记忆库，并自动同步广播至全部电脑的 **Antigravity** (`shared-memory-auto.md`)、**Claude Code** (`~/.claude/CLAUDE.md`) 与 **Codex** (`~/.codex/AGENTS.md`)！
-
-### 架构亮点（零外部依赖）
-- **纯 Python 3.9+ 标准库**：中枢（`hub/server.py`）与节点 Worker（`worker/node_agent.py`）零第三方依赖、内存占用 < 20MB，内置 SQLite WAL 与标准 **MCP Streamable HTTP (`/mcp`)** 服务端。
-- **Pull-Based 安全执行模型**：中枢无需保存任何工作电脑的 SSH 私钥；各电脑的 `node_agent.py` 通过加密内网（如 Tailscale）+ Bearer Token 主动心跳领单；本机 API Key 永不上传中枢。
-- **三层容灾**：24h Linux 主力中枢 + 定时在线 SQLite 快照热备 + 私有云端 Git 容灾导出。
+### v0.2.0 核心能力升级
+- **① 今日与日历（日程指挥台）**：
+  - 智能中文自然语言解析（支持 `明天/后天/下周三/12月18日` + 时间段 `15:00` 提取 + 自动清洗冗余前缀 + 地点/人脉识别）；
+  - 完整日程编辑弹窗、鼠标拖拽胶囊跨天改期、5 秒软删除撤销（Top-Center 顶部居中防遮挡 Toast）；
+  - 重度资料上传真实解析（原生支持 **PDF / DOCX / XLSX / PPTX / MD / TXT / CSV / VCF**，且支持远程电脑 Worker 带鉴权拉取原文件）；
+  - 派单确认弹窗（可补充指令、指定引擎/目标电脑/代码仓，支持静默后台派发）；HTTPS 部署下直接解锁手机与桌面浏览器原生语音记事。
+- **② ✦ AI 幕僚（实时流式多机桌面工作台）**：
+  - **实时 SSE 流式推送**（`/api/os/stream`）+ 增量 DOM 局部更新（彻底告别全量重绘抢滚动条、打断复制与丢焦点）；
+  - 自包含安全 Markdown 渲染 + 语法高亮代码块 + 一键复制 + 自适应高度 `<textarea>`（`Enter` 发送、`Shift+Enter` 换行、草稿持久化）；
+  - 支持指定 **目标电脑 + 项目代码仓库工作区**、**随时中止生成（Abort）**、**一键换节点/切 DeepSeek 重跑**、**多引擎并行会诊（Arena）** 与会话置顶/重命名/归档/删除；
+  - 内置 `JVD_WORKER_SUBPROCESS=1` 隔离守卫，彻底根除无头 CLI 触发本地 Hook 产生幽灵会话的顽疾；支持全自动权限模式或只读 `plan` 模式配置。
+- **③ 星图脉络（交互式力导向 OPC 图谱）**：
+  - 全视口自适应物理力导向画布，支持滚轮缩放、拖拽平移、节点拖拽并自动保存坐标、碰撞避让防重叠；
+  - 完整增删改节点（人脉/项目/客户/批准资产）与手动连线，右侧实时联动聚合该节点的历史日历、AI 会话与共享记忆。
+- **④ 全部记忆 & 全局 `Ctrl+K` Spotlight 检索**：
+  - 完整新建/编辑/标签筛选/置顶/软删撤销 + Markdown 渲染；
+  - 顶部 **Agent 自动注入槽位配额仪表盘**（字节占用率可视化，明确区分「常驻注入」与「归档检索」）；
+  - 底部 **真实四机同步回执**（实时校验各节点 Worker 上报的 `memories_version` 与覆盖 Agent 列表）；
+  - `Ctrl+K` / `Cmd+K` 全局悬浮命令面板，跨日历/会话/星图/记忆秒级直达。
+- **⑤ 公网 HTTPS 强鉴权、网络韧性与移动端原生体验**：
+  - 内置防爆破 Web 登录解锁页（HMAC-SHA256 签名 `HttpOnly` Cookie 30 天免登 + `X-Robots-Tag: noindex`）；
+  - 前端 SWR `localStorage` 离线缓存秒开 + 8 秒超时断连重连提示条，弱网永不黑屏；
+  - 移动端（`390×844`）底部 4-Tab 导航 + 紧凑圆点月历首屏议程 + 微信式 Master-Detail 双层聊天视图。
 
 ---
 
 ## 快速启动（Quick Start）
 
-### 1. 启动主力中枢（Linux / macOS / Windows）
+### 1. 启动主力中枢（纯 Python 3.9+ 标准库，零 pip 依赖）
 ```bash
 git clone https://github.com/huaspirit123/Jarvis-Dou-OS.git
 cd Jarvis-Dou-OS
 
-# 推荐绑定到 Tailscale 内网 IP 或 127.0.0.1（切勿直接无鉴权裸露公网）
+# 本地/私有内网启动（默认免 Web 登录）
 export JVD_OS_HOST=127.0.0.1
 export JVD_OS_PORT=8765
 export JVD_OS_DB=./data/hub.db
+python3 hub/server.py
 
+# 公网 HTTPS 反代部署（强烈建议开启强鉴权 + 独立访问口令）
+export JVD_OS_REQUIRE_WEB_AUTH=1
+export JVD_OS_WEB_PASS="your-strong-passcode"
 python3 hub/server.py
 ```
-浏览器打开 `http://127.0.0.1:8765/` 即可进入 **Jarvis-Dou OS**（首次启动会自动在 `./data/.hub_token` 生成随机 Bearer Token）。
+前端所有 API 均采用相对路径，既可直接挂载根路径 `/`，也可挂载在任意 Nginx HTTPS 子路径（如 `/os/`，请关闭 `proxy_buffering` 以启用 SSE 实时流式输出）。
 
-### 2. 在任意数量的工作电脑启动节点 Worker
-复制 `config.example.json` 为 `worker/client.json` 并填入你的中枢地址、Token 与节点名称，然后运行：
+### 2. 在工作电脑启动节点 Worker
+复制 `config.example.json` 为 `worker/client.json` 并填入中枢地址（可选 `fallback_hub_url` 热备地址）、Token 与节点名称：
 ```bash
 python3 worker/node_agent.py worker/client.json
 ```
-Worker 会自动探测本机已安装的 `agy` / `codex` / `claude` / `ollama` 及本机环境变量中的 API Key，立即加入多机均衡调度池，并自动保持本地跨 Agent 长期记忆同步。
+可通过环境变量 `JVD_AGY_PERMISSION_MODE=auto|plan` 控制远程 CLI 权限模式（默认 `auto` 放行工具权限，适合私有可信机器；设为 `plan` 切换为只读安全模式）。
 
-### 3. 接入 Antigravity MCP（可选但推荐）
-在各电脑 `~/.gemini/config/mcp_config.json` 中接入：
+### 3. 接入 Antigravity MCP（可选）
 ```json
 {
   "mcpServers": {
     "jarvis-dou-os": {
-      "serverUrl": "http://<YOUR_HUB_IP>:8765/mcp",
+      "serverUrl": "https://<YOUR_HUB_DOMAIN>/os/mcp",
       "headers": {
         "Authorization": "Bearer <YOUR_TOKEN>",
         "X-AGY-Node": "my-workstation",
@@ -80,17 +84,13 @@ Worker 会自动探测本机已安装的 `agy` / `codex` / `claude` / `ollama` �
 <a id="english-overview"></a>
 ## English Overview
 
-**Jarvis-Dou OS** is a zero-dependency, self-hosted Personal Work OS and Multi-Computer AI Agent Orchestrator built in pure Python 3 standard library + SQLite WAL + vanilla modern HTML/JS.
+**Jarvis-Dou OS v0.2** is a zero-dependency, self-hosted Personal Work OS and Multi-Computer AI Agent Orchestrator built in pure Python 3.9+ standard library + SQLite WAL + vanilla HTML/JS.
 
-- **Big Calendar Front-Office**: Full month/week agenda with AI-summarized daily task pills, browser Web Speech voice capture, drag-and-drop material ingestion, and one-click delegation to your multi-machine AI staff.
-- **Unified AI Staff Console**: A single desktop-grade session workbench that dispatches prompts across all your computers' local CLIs (`agy`, `codex`, `claude`, `ollama`, and local OpenAI-compatible APIs) with weighted load balancing and automatic 429 quota circuit-breaker failover.
-- **Approval-Gated Shared Memory**: Only human-approved deliverables enter the canonical Knowledge Vault and OPC Star Graph, automatically propagating into Antigravity, Claude Code (`CLAUDE.md`), and Codex (`AGENTS.md`) across every connected computer.
-- **Native MCP Streamable HTTP Server**: Exposes 10 built-in tools (`/mcp`) for cross-machine project progress tracking, quota handoff, and shared long-term memory.
-
-## Roadmap
-- `v0.1` (Current): Big Calendar OS, Unified Multi-Machine CLI Session Console, Pull-Based Node Worker (`agy`/`codex`/`claude`/API/`ollama`), 429 Auto-Failover, Approval-to-Memory Vault, OPC Star Graph, MCP Streamable HTTP.
-- `v0.2`: Real-time token streaming over SSE, Git worktree per-session isolation & inline diff viewer, WeChat Mini-Program secure bridge.
-- `v0.3`: Local semantic vector search (Ollama embeddings), automated weekly OPC retrospective digest, plugin marketplace for custom CLI adapters.
+- **Calendar Command Desk**: Natural-language schedule parsing, drag-and-drop rescheduling, real PDF/DOCX/XLSX/PPTX extraction, 5-second Undo deletion, and delegation confirmation modals.
+- **Streaming AI Staff Console**: Real-time SSE token streaming (`/api/os/stream`), Markdown + syntax-highlighted code blocks, target machine & workspace binding, live task cancellation (Abort), Multi-Node Arena comparison, and 429 automatic quota failover.
+- **Interactive Force-Directed OPC Graph**: Pan/zoom/drag canvas with full CRUD for people, projects, clients, and approved assets plus live cross-linked history.
+- **Auditable Cross-Agent Memory Vault**: Context-budget meter, real per-node sync receipts (`Antigravity`, `Claude Code`, `Codex`), and `Ctrl+K` Spotlight search.
+- **Public-Safe Auth & Mobile-First UX**: Signed HttpOnly cookie login gate, SWR offline cache with reconnection banner, bottom 4-Tab mobile navigation, and Master-Detail chat layout.
 
 ## License
 [MIT](LICENSE)
