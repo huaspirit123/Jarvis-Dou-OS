@@ -176,8 +176,8 @@
     .composer-row { display: flex; gap: 8px; align-items: flex-end; }
     #staffInput {
       flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 11px;
-      padding: 9px 12px; font-size: 13px; line-height: 1.5; outline: none; resize: none;
-      min-height: 40px; max-height: 160px; overflow-y: auto;
+      padding: 10px 12px; font-size: 13px; line-height: 1.5; outline: none; resize: none;
+      min-height: 44px; max-height: 160px; overflow-y: auto;
     }
     #staffInput:focus { border-color: var(--accent); }
     .staff-right { background: var(--sidebar); border-left: 1px solid var(--border); padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow-y: auto; }
@@ -270,16 +270,21 @@
     .bnav-btn.active { color: var(--accent); background: rgba(217,171,90,.12); }
 
     /* Responsive Breakpoints */
+    @media (max-width: 1180px) {
+      .search-trigger { flex: 0 0 auto; min-width: auto; max-width: none; padding: 5px 10px; }
+      .search-trigger .search-ph, .search-trigger .kbd { display: none; }
+    }
     @media (max-width: 1024px) {
-      .grid-staff { grid-template-columns: 260px minmax(0, 1fr); }
-      .staff-right, .desktop-only { display: none !important; }
-      .grid-mem { grid-template-columns: 220px minmax(0, 1fr); }
+      .grid-staff { grid-template-columns: 250px minmax(0, 1fr); }
+      .staff-right { display: none !important; }
+      .grid-mem { grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+      .mem-side { grid-column: 1 / -1; border-right: none; border-bottom: 1px solid var(--border); max-height: 170px; }
       .grid-graph { grid-template-columns: 1fr; overflow-y: auto; }
     }
     @media (max-width: 768px) {
       :root { --header-h: 48px; --bottom-nav-h: 62px; }
       header { padding: 0 12px; gap: 8px; }
-      .nav-group, .search-trigger .search-ph, .search-trigger .kbd, .hide-sm { display: none !important; }
+      .nav-group, .search-trigger .search-ph, .search-trigger .kbd, .hide-sm, .desktop-only { display: none !important; }
       .search-trigger { flex: 0; min-width: auto; padding: 6px 10px; }
       #app { padding-bottom: var(--bottom-nav-h); }
       #bottomNav { display: grid; }
@@ -536,18 +541,18 @@ function closeModal(id) { document.getElementById(id).classList.remove('open'); 
 
 // ==================== Zero-Dependency Safe Markdown + Syntax Highlighter (P0-3) ====================
 function highlightCode(raw, lang) {
-  let s = esc(raw);
+  const s = esc(raw);
   const l = (lang || '').toLowerCase();
   if (!l || l === 'text' || l === 'plain') return s;
-  // Comments
-  s = s.replace(/(^|\s)(\/\/[^\n]*|#[^\n]*)/gm, '$1<span class="tok-com">$2</span>');
-  // Strings
-  s = s.replace(/(&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)/g, '<span class="tok-str">$1</span>');
-  // Keywords
-  s = s.replace(/\b(def|class|return|import|from|async|await|if|elif|else|for|while|try|except|finally|with|as|pass|const|let|var|function|export|true|false|null|None|True|False|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|AND|OR)\b/g, '<span class="tok-kw">$1</span>');
-  // Numbers
-  s = s.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
-  return s;
+  // Single-pass tokenizer so generated <span class="..."> attributes are NEVER re-matched!
+  const tokenRe = /(\/\/[^\n]*|#[^\n]*)|(&quot;(?:\\.|[^&]|&(?!quot;))*?&quot;|&#39;(?:\\.|[^&]|&(?!#39;))*?&#39;)|\b(def|class|return|import|from|async|await|if|elif|else|for|while|try|except|finally|with|as|pass|const|let|var|function|export|true|false|null|None|True|False|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|AND|OR)\b|\b(\d+(?:\.\d+)?)\b/g;
+  return s.replace(tokenRe, (m, com, str, kw, num) => {
+    if (com) return `<span class="tok-com">${com}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
 }
 
 function renderMarkdown(rawSrc) {
@@ -1118,9 +1123,9 @@ function renderStaff() {
           ${DATA.ghost_session_count > 0 ? `<button class="btn btn-sm" data-action="cleanup-ghosts" title="清理 ${DATA.ghost_session_count} 条历史幽灵会话">🧹${DATA.ghost_session_count}</button>` : ''}
         </div>
         <input id="sessSearchInput" class="inp" value="${esc(UI.sessQuery)}" placeholder="筛选会话、节点或代码仓…" />
-        <div style="display:flex;gap:4px;overflow-x:auto;padding-bottom:2px;">
+        <div style="display:flex;gap:4px;flex-wrap:wrap;padding-bottom:2px;">
           ${[['STAFF','✦ 幕僚'],['HOOK','💻 IDE'],['RUNNING','运行中'],['ALERT','异常'],['ARCHIVED','归档']].map(([k,l]) =>
-            `<button class="pill-btn ${UI.sessTab===k?'active':''}" style="padding:3px 9px;font-size:11px;" data-action="sess-tab" data-tab="${k}">${l}</button>`
+            `<button class="pill-btn ${UI.sessTab===k?'active':''}" style="padding:3px 8px;font-size:11px;" data-action="sess-tab" data-tab="${k}">${l}</button>`
           ).join('')}
         </div>
 
@@ -1253,7 +1258,7 @@ function renderStaff() {
             <span class="mono hide-sm">Enter 发送 · Shift+Enter 换行</span>
           </div>
           <div class="composer-row">
-            <textarea id="staffInput" rows="1" placeholder="${UI.arenaMode?'输入难题，将同时并发派给 agy + DeepSeek 背靠背会诊对比…':'输入重度任务指令，自动注入全网共享记忆并在远程电脑执行…'}"></textarea>
+            <textarea id="staffInput" rows="1" placeholder="${UI.arenaMode?'输入难题，将同时派给 agy + DeepSeek 并行会诊…':'输入任务指令（已自动注入全网共享记忆）…'}"></textarea>
             <button type="submit" class="btn btn-primary" style="height:40px;padding:0 16px;flex-shrink:0;">${UI.arenaMode?'⚔ 会诊':'发送'}</button>
           </div>
         </form>
